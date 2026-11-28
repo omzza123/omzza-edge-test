@@ -1,0 +1,21 @@
+{
+  "name": "omzza-edge-test",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Event seat booking demo used to exercise OmzzaCloud Edge Full Stack (Edge Database, Bucket, Realtime, Cron).",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "test": "npm test -w backend",
+    "bundle-check": "npm run bundle-check -w backend"
+  }
+}
