@@ -114,20 +114,24 @@ export function createApp() {
     return c.json({ latencyMs: Date.now() - started, ...row });
   });
 
-  // CPU வரம்புச் சோதனை: ms அளவு busy loop (full-stack plan CPU limit)
-  app.get("/api/diagnostics/cpu", (c) => {
+  // CPU வரம்புச் சோதனை: crypto.subtle.digest சுழற்சி (Cloudflare Workers-இல் Date.now() I/O/async-இல் மட்டுமே நகரும்)
+  app.get("/api/diagnostics/cpu", async (c) => {
     const ms = clampInt(c.req.query("ms"), 50, 1, 5000);
     const started = Date.now();
-    let x = 0;
-    while (Date.now() - started < ms) x = (x * 1103515245 + 12345) % 2147483648;
-    log(ms >= 500 ? "warn" : "info", "diagnostics.cpu", { ms, checksum: x });
-    return c.json({ busyMs: Date.now() - started });
+    let buf = new TextEncoder().encode("omzza-cpu-probe");
+    let rounds = 0;
+    while (Date.now() - started < ms && rounds < ms * 20) {
+      buf = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+      rounds++;
+    }
+    log(ms >= 500 ? "warn" : "info", "diagnostics.cpu", { ms, rounds });
+    return c.json({ busyMs: Date.now() - started, rounds });
   });
 
-  // Subrequest வரம்புச் சோதனை: இதே deployment-இன் /api/health-ஐ n முறை fetch
+  // Subrequest வரம்புச் சோதனை: வெளி URL (https://vmstaging-api.omzza.com/health) n முறை fetch
   app.get("/api/diagnostics/subrequests", async (c) => {
     const n = clampInt(c.req.query("n"), 5, 1, 100);
-    const target = new URL("/api/health", c.req.url).toString();
+    const target = c.req.query("url") || "https://vmstaging-api.omzza.com/health";
     let ok = 0;
     const failures: string[] = [];
     for (let i = 0; i < n; i++) {
